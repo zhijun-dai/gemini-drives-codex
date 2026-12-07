@@ -9,71 +9,70 @@ description: >-
 
 # Collaborating with Codex (Gemini Orchestrator + GPT-6.2-Sol Executor)
 
-Use this skill to run a clean two-role workflow:
-- **Gemini (Front-end Orchestrator)**: Clarifies intent with the user in plain language, writes a bounded Spec, audits diffs/results, runs local verification, and summarizes conclusions concisely.
-- **Codex (`gpt-6.2-sol`, via `./scripts/codex_bridge.py`)**: Executes well-scoped coding, mathematical/scientific implementation, bug localization, and strict/adversarial reviews inside a controlled sandbox.
+Use this skill for a high-efficiency two-role workflow:
+- **Gemini (Orchestrator)**: Clarifies requirements, filters trivial work inline, packs minimal sliced context, invokes `gpt-6.2-sol`, runs local tests, and reports concisely.
+- **Codex (`gpt-6.2-sol` via `./scripts/codex_bridge.py`)**: Handles deep algorithmic/scientific code, strict/adversarial reviews, and hard bug rescue.
 
-## 4-Stage Workflow
+## 1. Routing Gate (When to Delegate vs. Keep Inline)
 
-### 1. Clarify (Only What Is Ambiguous)
-Before writing a Spec, confirm any genuine unknowns with the user:
-- Research/engineering goal, input data format, and expected output/metrics
-- Target files or directories (do not guess paths)
-- Acceptance criteria (tests, numerical tolerances, runtime constraints)
+Each `codex exec` call incurs ~27k input startup tokens (partially cached) plus round-trip latency. **Never delegate trivial work.**
 
-Skip unnecessary questions when the intent is already unambiguous.
+| Task Type | Route | Why |
+| :--- | :--- | :--- |
+| Read/search files, < 3 file small edits, formatting, docs, UI/HTML | **Keep in Gemini** | Faster, zero dual-context overhead |
+| Complex numerical/scientific algorithms, multi-file refactor design | **Codex (`patch` / `implement`)** | Stronger deep code synthesis |
+| Pre-merge or post-experiment code & methodology audit | **Codex (`review` / `adversarial-review`)** | Independent second-model perspective |
+| **Rescue rule**: Local fix failed **2 times** on the same bug | **Codex (`custom`, `high`)** | Breaks single-model tunnel vision |
 
-### 2. Write a Crisp Task Spec
-Keep the Spec passed to Codex short, bounded, and self-contained:
-- **Goal**: What problem to solve or check
-- **Scope**: Exact files/functions to inspect or modify (and what NOT to touch)
-- **Constraints**: Numerical/statistical requirements, language/environment, no unrelated refactors
-- **Done Criteria**: Exact checks/tests or output format expected
+## 2. Effort & Mode Matrix
 
-For long-running or cross-environment tasks, optionally record shared state in `<project>/.planning/<task-id>/`.
+Choose the lightest `--reasoning` level that fits the task (`gpt-6.2-sol` defaults to `medium`):
 
-### 3. Delegate via `scripts/codex_bridge.py`
+| Scenario | Recommended Flags | Notes |
+| :--- | :--- | :--- |
+| Quick diff check / syntax & bug scan | `--mode review --reasoning low --ephemeral --git-diff` | Lowest latency & token cost |
+| Standard algorithm / patch / feature | `--mode patch --reasoning medium` | Default balanced setting |
+| Scientific methodology / data-leakage audit | `--mode adversarial-review --reasoning high --ephemeral` | Challenges assumptions & edge cases |
+| Hard bug rescue / math-heavy kernel | `--mode custom --reasoning high` (or `xhigh` if asked) | Include exact traceback + minimal slice |
 
-Always invoke Codex through the bundled bridge script [codex_bridge.py](./scripts/codex_bridge.py) (default model: `gpt-6.2-sol`, default reasoning: `medium`). Write long Specs to a temp UTF-8 file and pass `--prompt-file`, and **use `--attach <file>` (repeatable)** to inline target source files with line numbers so Codex never gets blocked trying to spawn nested `pwsh`/`cmd` read commands inside a host sandbox.
+## 3. Context Compression & Spec Discipline
+
+Never dump entire large files or ask Codex to explore the repo itself (host sandboxes block Codex from spawning `pwsh`/`cmd` sub-shells):
+- **Slice large files**: Use `--attach path:start-end` (e.g., `--attach train.py:120-210`) instead of full-file attachment whenever the relevant block is localized.
+- **Use `--git-diff`**: Pass `--git-diff` (or `--git-diff HEAD~1` / `--git-diff --staged`) for review tasks instead of attaching unchanged code.
+- **Keep Specs tight (4-line contract)**:
+  - `Goal`: One-sentence objective
+  - `Scope`: Exact files/functions and what NOT to touch
+  - `Constraints`: Numerical tolerances, invariants, environment
+  - `Output`: Exact format (`Concise bullets with line numbers` or `Unified Diff ONLY, no prose`)
 
 ```powershell
 python "$env:USERPROFILE\.agents\skills\collaborating-with-codex\scripts\codex_bridge.py" `
   --cd "D:\path\to\project" `
   --mode review `
   --reasoning medium `
-  --attach "relative\or\abs\file.py" `
-  --prompt-file "path\to\spec.md"
+  --ephemeral `
+  --attach "src\model.py:80-165" `
+  --prompt-file "spec.md"
 ```
 
-#### Modes & Safety Defaults
-- **`--mode review`** (`--sandbox read-only`, default): Standard code & scientific correctness review on target files/changes.
-- **`--mode adversarial-review`** (`--sandbox read-only`): Challenges experimental assumptions, data leakage, numerical stability, concurrency, and silent failure modes.
-- **`--mode patch`** (`--sandbox read-only`): Codex returns a **Unified Diff Patch ONLY** without touching files; Gemini inspects and applies the patch.
-- **`--mode implement`** (`--sandbox workspace-write`): Codex edits files directly inside the workspace (use only for well-scoped implementation tasks; prefer a clean git state or worktree).
-- **`--mode custom`** (`--sandbox read-only`): General diagnosis, algorithm design, or second opinions.
+Add `--skip-git-repo-check` when `--cd` is not inside a Git repository.
 
-Add `--skip-git-repo-check` when running inside a directory without `.git`.
+## 4. Session Hygiene (`session_id` vs. `--ephemeral`)
 
-#### Multi-Turn Continuity (`session_id`)
-The bridge outputs JSON containing `"session_id"`. Save it and pass `--session-id "<id>"` on follow-up turns (e.g., review -> refine -> patch) so Codex keeps its thread context:
+- **One-shot checks/reviews**: Always pass `--ephemeral` so disposable reviews do not pollute disk history.
+- **Iterative chains (`review -> patch -> refine`)**: Omit `--ephemeral` on turn 1, save `"session_id"`, and pass `--session-id "<id>"` on turns 2–3 (reusing ~75% cached context without re-attaching files).
+- **Reset threshold**: Start a fresh session after **3 turns** or when switching to a different sub-task so context does not snowball.
 
-```powershell
-python "$env:USERPROFILE\.agents\skills\collaborating-with-codex\scripts\codex_bridge.py" `
-  --session-id "<thread_id>" `
-  --mode patch `
-  --prompt-file "path\to\followup.md"
-```
+## 5. Local Verification & Report
 
-*(Note: Do NOT pass `--ephemeral` on turn 1 if you plan to resume the session.)*
+1. Inspect any returned diff/code; never apply unverified edits.
+2. Run actual local tests/scripts (in Windows `pwsh` or WSL `~/miniconda3` as appropriate).
+3. Report in plain Chinese: conclusion first, verified test outputs, and any remaining caveats.
 
-### 4. Local Verification & User Report
-Never relay Codex claims blindly:
-1. Inspect any returned diff/code and apply only verified changes.
-2. Run the actual local test, linter, or scientific script check.
-3. Summarize the outcome to the user in plain language: conclusion first, verified test results, and any caveats or remaining risks.
+## Guardrails
 
-## Operational Guardrails
-- **Default model & reasoning**: `gpt-6.2-sol` with `--reasoning medium` (supports `low | medium | high | xhigh | max | ultra`; override with `--model` or `--reasoning` as needed).
-- **Default sandbox**: `read-only`; never grant `danger-full-access` without explicit user approval.
-- **No secrets**: Never include API keys, credentials, or private participant data in prompts sent to Codex.
-- **Startup hang prevention**: The bridge passes `--ignore-user-config` and `-c approval_policy="never"` by default so headless calls do not stall waiting on desktop-only MCP pipes (like `node_repl`). Pass `--keep-user-config` only if desktop MCP tools from `config.toml` are explicitly required.
+- **Default model & reasoning**: `gpt-6.2-sol`, `--reasoning medium` (supports `low | medium | high | xhigh | max | ultra`).
+- **Default sandbox**: `read-only`; never pass `--sandbox danger-full-access` without explicit user consent.
+- **No secrets**: Strip API keys, credentials, and private participant data before sending prompts.
+- **Headless reliability**: Bridge uses `--ignore-user-config` + `-c approval_policy="never"` by default so desktop MCP pipes (like `node_repl`) do not stall execution.

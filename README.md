@@ -12,8 +12,9 @@
 - 本仓库改用 **标准 `SKILL.md` + `codex exec --json` / `codex exec resume` Python 桥接脚本**，零第三方依赖、跨平台通用，且同时解决了 Windows/Antigravity 环境下的 4 个常见问题：
   1. **绕开桌面 MCP 管道 120s 挂起**：默认传入 `--ignore-user-config`（仍会读取 `$CODEX_HOME` 认证信息）与 `-c approval_policy="never"`，避免 `config.toml` 中桌面端 MCP（如 `node_repl`）拖死无头调用。
   2. **绕开 Windows `stdin` 阻塞**：通过标准输入（`-`）传入 prompt 并立即关闭 EOF，避免卡在 `Reading additional input from stdin...`。
-  3. **`--attach <file>` 直传带行号源码**：Antigravity 沙箱可能拦截 Codex 子进程再次拉起 `pwsh`/`cmd` 读文件；通过 `--attach` 直接将目标文件附入 Spec，省去重试并大幅降低 Input Token。
+  3. **`--attach <file[:start-end]>` 与 `--git-diff` 精准上下文压缩**：Antigravity 沙箱可能拦截 Codex 子进程再次拉起 `pwsh`/`cmd` 读文件；通过 `--attach` 精确切片附带行号，或 `--git-diff` 直传变更，省去重试并大幅降低 Input Token。
   4. **多轮会话与非 Git 目录兼容**：自动提取 `thread_id` 作为 `session_id`，并在 `codex exec resume` 时透传 `--skip-git-repo-check`。
+  5. **防浪费路由门禁**：简单查读与 `< 3` 个文件的小修由 Gemini 直接完成；复杂算法、对抗性方法论审查、以及本地连修 2 次未果的 Rescue 再路由给 `gpt-6.2-sol`，并按场景动态选择 `low` / `medium` / `high` + `--ephemeral`。
 
 ---
 
