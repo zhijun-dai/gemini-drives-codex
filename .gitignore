@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.bak_*
+_wsl_skills_bundle.tar
+_win_skills_bundle.tar
+_win_extract_stage/
+.DS_Store
+Thumbs.db
