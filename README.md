@@ -1,4 +1,4 @@
-# Antigravity (Gemini) × Codex Collaboration Skill
+# Gemini Drives Codex (`gemini-drives-codex`)
 
 让 **Gemini（Antigravity）** 负责人类友好对话、需求澄清、结构化 Spec 编写与本地测试验收；让 **OpenAI Codex CLI（默认 `gpt-6.2-sol`，`medium` 推理）** 负责重型后端开发、科研计算实现与严格/对抗式代码审查。
 
@@ -21,7 +21,7 @@
 ## 目录结构
 
 ```text
-antigravity-codex-skill/
+gemini-drives-codex/
 ├── README.md
 ├── .gitignore
 ├── skills/
