@@ -30,10 +30,29 @@ Choose the lightest `--reasoning` level that fits the task (`gpt-6.2-sol` defaul
 
 | Scenario | Recommended Flags | Notes |
 | :--- | :--- | :--- |
+| Blind design / experimental proposal (Turn 1) | `--mode discuss --reasoning high` | Omit `--ephemeral` to keep `session_id` |
+| Cross-critique & debate (Turn 2–3) | `--mode critique --session-id <id> --reasoning high` | Converge without re-attaching files |
 | Quick diff check / syntax & bug scan | `--mode review --reasoning low --ephemeral --git-diff` | Lowest latency & token cost |
 | Standard algorithm / patch / feature | `--mode patch --reasoning medium` | Default balanced setting |
 | Scientific methodology / data-leakage audit | `--mode adversarial-review --reasoning high --ephemeral` | Challenges assumptions & edge cases |
 | Hard bug rescue / math-heavy kernel | `--mode custom --reasoning high` (or `xhigh` if asked) | Include exact traceback + minimal slice |
+
+## 2B. Discuss-Before-Act Council (Gemini × Codex 双模型议事会)
+
+Activate this flow when the user asks to **design or analyze an experiment**, evaluate competing architectures, or explicitly says **"先和 Codex 讨论再做"**:
+
+1. **Independent Generation (Anti-Anchoring)**:
+   - Gemini drafts its own independent experimental/analysis proposal FIRST before seeing Codex's output.
+   - Simultaneously call `codex_bridge.py --mode discuss --reasoning high` (without `--ephemeral`) passing ONLY the user's goal and attached code/data slices—do **NOT** leak Gemini's proposal in Turn 1.
+2. **Structured Cross-Critique (1–2 Rounds Max)**:
+   - Compare Gemini's draft against Codex's proposal. Send agreements, concrete challenges, and edge-case questions via `--session-id <id> --mode critique`.
+   - Cap debate at **at most 3 Codex turns total** (`discuss` + 1–2 `critique` turns) so it never loops endlessly.
+3. **Human Decision Gate (Never Auto-Execute Unconfirmed Designs)**:
+   - Present a concise Chinese **《讨论简报》** containing:
+     - **达成共识的设计**（对照设置、指标、统计检验、边界保护）
+     - **保留的分歧与取舍**（Gemini 观点 vs Codex 观点，及各自适用条件与利弊）
+     - **待拍板事项 / 执行 Spec 草案**
+   - Wait for user confirmation before switching to `--mode patch` / `--mode implement` (or writing to `.planning/<task-id>/` when `planning-with-files` applies).
 
 ## 3. Context Compression & Spec Discipline
 

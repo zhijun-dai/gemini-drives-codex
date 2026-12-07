@@ -74,6 +74,8 @@ python "$HOME/.agents/skills/collaborating-with-codex/scripts/codex_bridge.py" `
 - **`--model`**：默认 `gpt-6.2-sol`
 - **`--reasoning`**：默认 `medium`，支持 `low | medium | high | xhigh | max | ultra`
 - **`--mode`**：
+  - `discuss`：防锚定独立提案（用于实验设计/方案探讨第 1 轮，建议配合 `--reasoning high` 且不加 `--ephemeral`）
+  - `critique`：议事会第 2–3 轮交叉质询（复用 `--session-id`，以证据反驳盲从）
   - `review`：只读代码与统计/科研正确性审查
   - `adversarial-review`：对抗式方法论审查（数据泄漏、数值稳定性、边界失效、并发风险）
   - `patch`：只输出 Unified Diff Patch，不直接改盘

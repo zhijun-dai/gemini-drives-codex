@@ -14,4 +14,5 @@
 
 - 需求澄清、Spec 编写、简单查读（< 3 个文件小修）、结果验收与人话总结由 Antigravity（Gemini）直接完成，不启动 Codex
 - 重型科研算法实现、严苛/对抗性方法论审查（`adversarial-review`）或同一 Bug 本地连修 2 次未果时，激活 `collaborating-with-codex`，通过 `--attach path:start-end` / `--git-diff` 精准传上下文并按难度选用 `low` / `medium` / `high` 调用 `gpt-6.2-sol`
+- 涉及实验设计、分析规划或要求“先和 Codex 讨论再做”时，先防锚定独立提案（`--mode discuss`），再 1–2 轮交叉质询（`--mode critique --session-id`），汇总共识与分歧交由用户拍板后再执行
 - 跨端或跨会话的科研计划与交接记录落在项目目录的 `.planning/<task-id>/`

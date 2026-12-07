@@ -22,6 +22,28 @@ DEFAULT_MODEL = "gpt-6.2-sol"
 
 MODE_PREAMBLES = {
     "custom": "",
+    "discuss": (
+        "ROLE: Independent senior research scientist and systems architect.\n"
+        "TASK: Propose an independent, rigorous design or experimental/analysis plan from first principles "
+        "based ONLY on the stated goal and attached context.\n"
+        "OUTPUT CONTRACT: Structure concisely as:\n"
+        "1) Proposed Design / Protocol\n"
+        "2) Key Assumptions, Controls & Metrics\n"
+        "3) Risks & Pitfalls (leakage, confounders, numerical/statistical failure modes)\n"
+        "4) Open Questions to Debate\n"
+        "CONSTRAINT: Do NOT modify files. Do not run shell commands if <attached_files> or <git_diff> are provided.\n\n"
+    ),
+    "critique": (
+        "ROLE: Rigorous peer-challenger in a joint Gemini-Codex design council.\n"
+        "TASK: Evaluate the peer's proposal/counter-arguments against your prior analysis. "
+        "Do NOT yield just to be polite; back disagreements with concrete technical or statistical evidence.\n"
+        "OUTPUT CONTRACT: Structure concisely as:\n"
+        "1) Agreements\n"
+        "2) Disagreements & Evidence\n"
+        "3) Falsification Check / Minimal Compromise\n"
+        "4) Updated Recommendation\n"
+        "CONSTRAINT: Do NOT modify files.\n\n"
+    ),
     "review": (
         "ROLE: Strict code and scientific computation reviewer.\n"
         "TASK: Inspect the provided/target code. Report concrete bugs, "
